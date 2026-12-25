@@ -25,10 +25,68 @@
 // ผู้ยืมของแอปนี้ ลบ // ข้างหน้าเมื่อเริ่ม CP2
 // const USER_ID = "ก้อง";
 
+
+import { useState } from "react";
+import type { Equipment } from "./types";
+import { loadItems, saveItems } from "./data/store";
+import { addItem, borrowItem, listAvailable, removeItem, returnItem } from "./domain/borrowRules";
+import { useDocumentTitle } from "./hooks/useDocumentTitle";
+import EquipmentList from "./components/EquipmentList";
+import { AddForm } from "./components/AddForm";
+
+// ผู้ยืมของแอปนี้
+const USER_ID = "ก้อง";
+
 export default function App() {
+  const [items, setItems] = useState<Equipment[]>(loadItems);
+  const [message, setMessage] = useState("");
+  const [open, setOpen] = useState(true);
+
+  const availableCount = listAvailable(items).length;
+  useDocumentTitle(`ว่าง ${availableCount} ชิ้น`);
+
+  // คำนวณค่าใหม่ให้สำเร็จก่อน แล้วค่อย set ถ้าผิดกฎให้แสดงข้อความ
+  const update = (makeNext: () => Equipment[]): boolean => {
+    try {
+      const next = makeNext();
+      setItems(next);
+      saveItems(next);
+      setMessage("");
+      return true;
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "เกิดข้อผิดพลาด");
+      return false;
+    }
+  };
+
+  const handleAdd = (name: string): boolean => update(() => addItem(items, name));
+  const handleBorrow = (id: number): void => {
+    update(() => borrowItem(items, id, USER_ID));
+  };
+  const handleReturn = (id: number): void => {
+    update(() => returnItem(items, id));
+  };
+  const handleRemove = (id: number): void => {
+    update(() => removeItem(items, id));
+  };
+
   return (
-    <main>
+    <main className="app">
       <h1>ระบบยืม-คืนอุปกรณ์</h1>
+      <button type="button" onClick={() => setOpen(!open)}>
+        {open ? "ซ่อนฟอร์ม" : "เปิดฟอร์ม"}
+      </button>
+      {open && <AddForm onAdd={handleAdd} />}
+      {message !== "" && <p role="alert">{message}</p>}
+      <EquipmentList
+        items={items}
+        onBorrow={handleBorrow}
+        onReturn={handleReturn}
+        onRemove={handleRemove}
+      />
+      <p>
+        มีอุปกรณ์ {items.length} รายการ · ว่าง {availableCount}
+      </p>
     </main>
   );
 }
